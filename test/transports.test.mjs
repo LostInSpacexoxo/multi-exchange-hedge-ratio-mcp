@@ -119,3 +119,13 @@ test("non-loopback requires bearer and live mode warns on stderr", () => {
   assert.match(r.stderr, /MCP_BEARER_TOKEN/);
   assert.equal(r.stdout, "");
 });
+test("refuse SDK request tracing before any tool calls", () => {
+  const r = spawnSync(process.execPath, ["dist/cli.js", "--live"], {
+    env: { GATETRACE: "1" },
+    encoding: "utf8",
+    timeout: 4000,
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /trace flags/);
+  assert.equal(r.stdout, "");
+});

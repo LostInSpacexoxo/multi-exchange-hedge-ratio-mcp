@@ -46,3 +46,34 @@ test("worst executable limit, VWAP, lot rounding and book guards", () => {
   assert.throws(() => priceLeg(book, "sell", 1));
   assert.throws(() => priceLeg({ ...book, bids: [[101, 1]] }, "sell", 100));
 });
+test("sell sizing bounds proceeds even with price improvement", () => {
+  const q = priceLeg(
+    {
+      ...book,
+      bids: [
+        [99, 1],
+        [90, 2],
+      ],
+    },
+    "sell",
+    200,
+  );
+  assert.equal(q.price, "90");
+  assert.ok(q.vwap * Number(q.size) <= 200);
+  assert.ok(q.limitCostBps > q.costBps);
+});
+test("nonzero residual and sample variances for orthogonal noise", () => {
+  // x = [-1,1,-1,1]%, y = 2*x + [1,1,-1,-1]%
+  const a = analyze(
+    candles([0, -0.01, 0.02, -0.01, 0]),
+    candles([0, -0.01, 0, -0.01, 0]),
+    4,
+  );
+  assert.ok(Math.abs(a.beta - 2) < 1e-10);
+  assert.ok(Math.abs(a.unhedgedVariance - 0.002 / 3) < 1e-10);
+  assert.ok(
+    Math.abs(a.residualAnnualizedVolatility - Math.sqrt((0.0004 / 3) * 8760)) <
+      1e-10,
+  );
+  assert.ok(Math.abs(a.varianceReductionPct - 80) < 1e-10);
+});

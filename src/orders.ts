@@ -38,6 +38,20 @@ export function trader(live = false) {
     price,
     asset,
   }: Order) {
+    // Initialize both authenticated clients during preparation, before either submission.
+    if (live)
+      ({
+        gateio: gate,
+        kucoin,
+        coinbase,
+        hyperliquid: hyper,
+        kraken,
+        htx,
+        binance,
+        bybit,
+        okx,
+        bitget,
+      })[e]();
     const symbol = nativeSymbol(e, pair);
     const buy = side === "buy";
     function request<P extends object>(

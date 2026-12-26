@@ -107,13 +107,11 @@ ${notice}`);
       next();
       return;
     }
-    res
-      .status(400)
-      .json({
-        jsonrpc: "2.0",
-        id: null,
-        error: { code: -32700, message: "Invalid request" },
-      });
+    res.status(400).json({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32700, message: "Invalid request" },
+    });
   };
   app.use(onError);
   const listener = app.listen(port, host, () => {

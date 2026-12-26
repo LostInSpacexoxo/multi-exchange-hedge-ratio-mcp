@@ -1,3 +1,4 @@
+import { check } from "./domain.js";
 import { RestClient as Gate } from "gateio-api";
 import { SpotClient as Kucoin } from "kucoin-api";
 import { CBAdvancedTradeClient } from "coinbase-api";
@@ -36,14 +37,32 @@ export function configured(e: Exchange) {
 // Keep SDK serialization and signing intact. Reject redirects on authenticated requests.
 const transport = {
   customFetchFn: (url: string, init: RequestInit) =>
-    fetch(url, { ...init, redirect: "error" }),
+    fetch(url, {
+      ...init,
+      signal: AbortSignal.any([
+        AbortSignal.timeout(12000),
+        ...(init.signal ? [init.signal] : []),
+      ]),
+      redirect: "error",
+    }),
 };
+// These SDK flags are read at import time and include headers in diagnostics.
+const tracing = [
+  "GATE",
+  "KUCOIN",
+  "CB",
+  "HTX",
+  "KRAKEN",
+  "BYBIT",
+  "BITGET",
+].some((prefix) => process.env[prefix + "TRACE"]);
 export function clients(authenticated = false) {
+  check(!tracing, "Unset SDK HTTP trace flags before starting");
   function options(e: Exchange) {
-    const [key, secret, pass] = required(e).map((name) =>
+    const [key, secret] = required(e).map((name) =>
       authenticated ? process.env[name] : undefined,
     );
-    return { apiKey: key, apiSecret: secret, pass };
+    return { apiKey: key, apiSecret: secret };
   }
   const cb = options("coinbase");
   const binance = options("binance");
@@ -54,7 +73,9 @@ export function clients(authenticated = false) {
       new Kucoin({
         ...transport,
         ...options("kucoin"),
-        apiPassphrase: options("kucoin").pass,
+        apiPassphrase: authenticated
+          ? process.env.KUCOIN_PASSPHRASE
+          : undefined,
       }),
     coinbase: () =>
       new CBAdvancedTradeClient({
@@ -88,13 +109,13 @@ export function clients(authenticated = false) {
       new OKX({
         ...transport,
         ...options("okx"),
-        apiPass: options("okx").pass,
+        apiPass: authenticated ? process.env.OKX_PASSPHRASE : undefined,
       }),
     bitget: () =>
       new RestClientV2({
         ...transport,
         ...options("bitget"),
-        apiPass: options("bitget").pass,
+        apiPass: authenticated ? process.env.BITGET_PASSPHRASE : undefined,
       }),
   };
 }

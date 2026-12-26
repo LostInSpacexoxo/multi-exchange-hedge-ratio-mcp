@@ -79,6 +79,10 @@ export function createService({
   fixture: offline = false,
   live = false,
 }: Options = {}) {
+  check(
+    typeof live === "boolean" && typeof offline === "boolean",
+    "Expected boolean service flags",
+  );
   check(!(offline && live), "Fixtures cannot trade live");
   const data = offline ? fixture : market;
   const mode = offline ? "fixture" : "public";
@@ -131,7 +135,7 @@ export function createService({
           .filter((r) => "costBps" in r)
           .sort(
             (a, b) =>
-              a.costBps! - b.costBps! || b.depthNotional! - a.depthNotional!,
+              a.costBps - b.costBps || b.depthNotional - a.depthNotional,
           ),
         errors: rows.filter((r) => r.error),
       };
@@ -173,10 +177,7 @@ export function createService({
     ) {
       const b = await data.book(exchange, symbol);
       const q = priceLeg(b, side, notional);
-      check(
-        q.costBps <= a.maxCostBps,
-        "Estimated execution cost above maxCostBps",
-      );
+      check(q.limitCostBps <= a.maxCostBps, "Limit cost above maxCostBps");
       return { exchange, symbol, asset: b.asset, ...q };
     }
     const legs = await Promise.all([
@@ -191,7 +192,7 @@ export function createService({
     if (!a.confirmLive || !signed)
       return {
         mode,
-        dryRun: true,
+        dryRun: true as const,
         beta,
         caps,
         withinOrderCap,
@@ -206,6 +207,15 @@ export function createService({
     const results = [];
     for (const [i, req] of requests.entries()) {
       const ref = refs[i];
+      if (Date.now() - started >= 15000) {
+        for (const skipped of refs.slice(i)) journal.record(skipped, "skipped");
+        results.push({
+          ref,
+          exchange: legs[i].exchange,
+          status: "skipped_stale_book",
+        });
+        break;
+      }
       let orderId;
       try {
         orderId = await req.submit();
@@ -228,7 +238,7 @@ export function createService({
       }
     }
     return {
-      dryRun: false,
+      dryRun: false as const,
       beta,
       legs,
       results,
@@ -242,7 +252,8 @@ export function createService({
     const owned = (await journal.owned()).filter(
       (r) => !refs || refs.includes(r.ref),
     );
-    if (!confirmLive || !signed) return { dryRun: true, orders: owned };
+    if (!confirmLive || !signed)
+      return { dryRun: true as const, orders: owned };
     keys(owned.map((r) => r.exchange));
     const orders = [];
     for (const order of owned) {
@@ -255,7 +266,7 @@ export function createService({
       }
       orders.push({ ...order, accepted });
     }
-    return { dryRun: false, orders };
+    return { dryRun: false as const, orders };
   }
   return {
     list_exchanges: (input: Arguments<"list_exchanges"> = {}) => {

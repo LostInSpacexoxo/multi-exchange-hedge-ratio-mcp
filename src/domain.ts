@@ -123,7 +123,13 @@ export function priceLeg(book: Book, side: Side, notional: number) {
   let available = new Decimal(0);
   for (const { price, size: qty } of depth) {
     available = available.add(qty);
-    const size = new Decimal(notional).div(price).div(step).floor().mul(step);
+    // A sell may fill above the limit, so use the best bid for its size.
+    const sizingPrice = side === "sell" ? bid : price;
+    const size = new Decimal(notional)
+      .div(sizingPrice)
+      .div(step)
+      .floor()
+      .mul(step);
     if (size.gt(available)) continue;
     check(
       size.gt(0) &&
@@ -154,6 +160,7 @@ export function priceLeg(book: Book, side: Side, notional: number) {
       vwap: vwap.toNumber(),
       slippageBps: bps(vwap, depth[0].price),
       costBps: bps(vwap, mid),
+      limitCostBps: bps(price, mid),
       depthNotional: depth.reduce(
         (s, l) => s + l.size.mul(l.price).toNumber(),
         0,
