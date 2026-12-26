@@ -48,35 +48,29 @@ async function history(
   switch (e) {
     case "gateio":
       return (
-        await sdk
-          .gateio()
-          .getSpotCandles({
-            currency_pair: symbol,
-            interval: "1h",
-            limit: count,
-          })
+        await sdk.gateio().getSpotCandles({
+          currency_pair: symbol,
+          interval: "1h",
+          limit: count,
+        })
       ).map((r) => bar(+r[0] * 1000, r[2]));
     case "kucoin":
       return (
-        await sdk
-          .kucoin()
-          .getKlines({
-            symbol,
-            type: "1hour",
-            startAt: start / 1000,
-            endAt: end / 1000,
-          })
+        await sdk.kucoin().getKlines({
+          symbol,
+          type: "1hour",
+          startAt: start / 1000,
+          endAt: end / 1000,
+        })
       ).data.map((r) => bar(+r[0] * 1000, r[2]));
     case "coinbase":
       return (
-        await sdk
-          .coinbase()
-          .getPublicProductCandles({
-            product_id: symbol,
-            start: String(start / 1000),
-            end: String(end / 1000),
-            granularity: "ONE_HOUR",
-          })
+        await sdk.coinbase().getPublicProductCandles({
+          product_id: symbol,
+          start: String(start / 1000),
+          end: String(end / 1000),
+          granularity: "ONE_HOUR",
+        })
       ).candles.map((r) => bar(+r.start * 1000, r.close));
     case "hyperliquid": {
       const { client, coin } = await spot(pair);
